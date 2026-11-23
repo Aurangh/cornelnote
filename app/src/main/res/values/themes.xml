@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.CornellInk" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF1E1F22</item>
+        <item name="android:statusBarColor">#FF1E1F22</item>
+        <item name="android:navigationBarColor">#FF1E1F22</item>
+    </style>
+</resources>

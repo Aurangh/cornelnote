@@ -1,0 +1,23 @@
+/* Cornell Ink — Obsidian CSS snippet.
+   Copy to <vault>/.obsidian/snippets/ and enable it under Settings → Appearance → CSS snippets.
+   Renders each "> [!cue] …" callout as a two-column Cornell row: cue on the left, notes on the right. */
+.callout[data-callout="cue"] {
+    --callout-color: 79, 124, 196;
+    --callout-icon: lucide-help-circle;
+    display: grid;
+    grid-template-columns: 30% 1fr;
+    column-gap: 1em;
+    padding: 0.6em 0.9em;
+}
+.callout[data-callout="cue"] > .callout-title {
+    grid-column: 1;
+    align-self: start;
+    padding-right: 0.9em;
+    border-right: 1px solid var(--background-modifier-border);
+    font-weight: 600;
+}
+.callout[data-callout="cue"] > .callout-content {
+    grid-column: 2;
+    padding: 0;
+}
+.callout[data-callout="cue"] > .callout-content > :first-child { margin-top: 0; }

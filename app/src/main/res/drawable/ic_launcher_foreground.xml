@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Cornell page: header band, cue column, notes, summary band. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFF5F1E8" android:pathData="M36,28h36a3,3 0,0 1,3 3v46a3,3 0,0 1,-3 3h-36a3,3 0,0 1,-3 -3v-46a3,3 0,0 1,3 -3z" />
+    <path android:strokeColor="#FF24324A" android:strokeWidth="1.6" android:pathData="M33,36h42M46,36v32M33,68h42" />
+    <path android:strokeColor="#FF4F7CC4" android:strokeWidth="1.4" android:strokeLineCap="round"
+        android:pathData="M50,42h18M50,47h14M50,52h17M50,57h11M37,43h6M37,53h6M37,73h30" />
+</vector>
