@@ -19,6 +19,7 @@ import app.cornellink.core.LayoutAnalyzer
 import app.cornellink.core.MarkdownRenderer
 import app.cornellink.core.Note
 import app.cornellink.core.NoteEditor
+import app.cornellink.core.PageTemplate
 import app.cornellink.core.RenderedNote
 import app.cornellink.data.Exporter
 import app.cornellink.data.NoteStore
@@ -80,9 +81,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             createdAt = now,
             language = settings.defaultLanguage,
             header = HeaderFields(date = LocalDate.now().toString()),
+            template = PageTemplate.openPage(screenWidthUnits()),
         )
         open(note)
         saveNow()
+    }
+
+    /** Screen width in page units (160 dp = 1 inch = 254 units), so rules come out about 8 mm apart. */
+    private fun screenWidthUnits(): Float {
+        val dm = getApplication<Application>().resources.displayMetrics
+        return (dm.widthPixels / dm.density / 160f * 254f).coerceIn(1400f, 3200f)
     }
 
     fun openNote(id: String) {
