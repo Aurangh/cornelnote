@@ -94,7 +94,7 @@ class NoteStore(private val dir: File) {
             .put("template", JSONObject().put("width", t.width.toDouble()).put("height", t.height.toDouble())
                 .put("headerFraction", t.headerFraction.toDouble()).put("cueFraction", t.cueFraction.toDouble())
                 .put("summaryFraction", t.summaryFraction.toDouble()).put("ruleSpacing", t.ruleSpacing.toDouble())
-                .put("ruled", t.ruled))
+                .put("ruled", t.ruled).put("open", t.open))
             .put("corrections", JSONObject(n.corrections as Map<*, *>))
             .put("cueOverrides", JSONObject(n.cueOverrides as Map<*, *>))
             .put("recognition", reco)
@@ -128,6 +128,7 @@ class NoteStore(private val dir: File) {
             summaryFraction = tj.optDouble("summaryFraction", 0.18).toFloat(),
             ruleSpacing = tj.optDouble("ruleSpacing", 80.0).toFloat(),
             ruled = tj.optBoolean("ruled", true),
+            open = tj.optBoolean("open", false),
         )
         val reco = mutableMapOf<String, List<Candidate>>()
         o.optJSONObject("recognition")?.let { r ->

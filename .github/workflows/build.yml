@@ -3,6 +3,7 @@ name: Build APK
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -34,7 +35,9 @@ jobs:
           name: CornellInk-0.1.${{ github.run_number }}
           path: CornellInk-0.1.${{ github.run_number }}.apk
 
+      # Pull requests only get the test build above; releases come from main.
       - name: Publish release
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}

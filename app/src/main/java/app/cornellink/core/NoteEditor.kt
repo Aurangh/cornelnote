@@ -22,7 +22,7 @@ class NoteEditor(initial: Note, private val clock: () -> Long = System::currentT
 
     fun strokesOnPage(page: Int) = note.strokes.filter { it.page == page }
 
-    fun addStroke(s: InkStroke) = edit { it.copy(strokes = it.strokes + s) }
+    fun addStroke(s: InkStroke) = edit { OpenPage.makeRoom(it.copy(strokes = it.strokes + s), setOf(s.id)) }
 
     fun removeStrokes(ids: Set<Long>) {
         if (ids.isEmpty()) return
@@ -31,7 +31,9 @@ class NoteEditor(initial: Note, private val clock: () -> Long = System::currentT
 
     fun moveStrokes(ids: Set<Long>, dx: Float, dy: Float) {
         if (ids.isEmpty() || (dx == 0f && dy == 0f)) return
-        edit { it.copy(strokes = it.strokes.map { s -> if (s.id in ids) s.translated(dx, dy) else s }) }
+        edit { n ->
+            OpenPage.makeRoom(n.copy(strokes = n.strokes.map { s -> if (s.id in ids) s.translated(dx, dy) else s }), ids)
+        }
     }
 
     fun setDrawing(ids: Set<Long>, drawing: Boolean) {
@@ -49,6 +51,12 @@ class NoteEditor(initial: Note, private val clock: () -> Long = System::currentT
                 strokes = n.strokes.filter { it.page != page }.map { if (it.page > page) it.copy(page = it.page - 1) else it },
             )
         }
+    }
+
+    /** Makes an open page at least as long as the screen. Not an undo step, and not an edit as far as dates go. */
+    fun fillHeight(minHeight: Float) {
+        val filled = OpenPage.fill(note, minHeight)
+        if (filled !== note) { note = filled; notifyChanged() }
     }
 
     fun setHeader(h: HeaderFields) = edit { it.copy(header = h) }

@@ -26,7 +26,7 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties   # where Studio put the SDK
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Run the engine tests with `./gradlew test` (17 tests: layout, markers, cue linking, Markdown, export rule, undo).
+Run the engine tests with `./gradlew test` (26 tests: layout, markers, cue linking, Markdown, export rule, undo, open page).
 
 ## First use
 
@@ -56,6 +56,14 @@ Run the engine tests with `./gradlew test` (17 tests: layout, markers, cue linki
 Write a list item's wrapped second line indented (to the right of the bullet) and it joins the item; flush-left starts a new paragraph.
 
 In review, each notes block has a **Cue ▾** menu to attach it to a different cue (or none). Your corrections and cue choices survive every re-run, and re-recognition only touches lines that changed.
+
+## The page
+
+New notes use an open page: it fills the screen edge to edge and gets longer as you write, so there are no pages to add.
+When the notes or cue column nears the end, the summary (with anything already written in it) moves down. **Top** and
+**Summary** in the toolbar jump to either end. **Full page** hides the top toolbar and the system bars.
+
+Notes made with v0.1 stay A4, with their pages.
 
 ## Pen and touch
 

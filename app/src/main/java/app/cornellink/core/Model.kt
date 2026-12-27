@@ -7,7 +7,8 @@ import kotlin.math.min
  * Pure-Kotlin data model. Nothing in the `core` package depends on Android,
  * so the whole conversion pipeline can be unit-tested on the JVM.
  *
- * Coordinates are page units: an A4 page is 2100 x 2970 (1 unit = 0.1 mm).
+ * Coordinates are page units of about 0.1 mm. An open page is as wide as the
+ * screen and grows downwards; notes from v0.1 are A4 pages of 2100 x 2970.
  */
 
 data class Rect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
@@ -64,7 +65,10 @@ data class InkStroke(
 
 enum class Region { HEADER, CUE, NOTES, SUMMARY }
 
-/** A4 portrait Cornell page. Fractions match the spec: header 8 %, cue 30 %, summary 18 %. */
+/**
+ * A Cornell page. The defaults are the fixed A4 page of v0.1 (header 8 %, cue 30 %,
+ * summary 18 %), still used by notes made with it. New notes use [openPage].
+ */
 data class PageTemplate(
     val width: Float = 2100f,
     val height: Float = 2970f,
@@ -74,10 +78,22 @@ data class PageTemplate(
     /** Distance between ruled lines (8 mm). Also the unit for all layout thresholds. */
     val ruleSpacing: Float = 80f,
     val ruled: Boolean = true,
+    /** Open page: fills the screen's width and gets longer as you write. */
+    val open: Boolean = false,
 ) {
     val headerBottom: Float get() = height * headerFraction
     val summaryTop: Float get() = height * (1f - summaryFraction)
     val cueRight: Float get() = width * cueFraction
+
+    /** Same page with [notes] more room above the summary and [summary] more inside it. */
+    fun grown(notes: Float = 0f, summary: Float = 0f): PageTemplate {
+        val h = height + notes + summary
+        return copy(
+            height = h,
+            headerFraction = headerBottom / h,
+            summaryFraction = (height - summaryTop + summary) / h,
+        )
+    }
 
     fun rectOf(region: Region): Rect = when (region) {
         Region.HEADER -> Rect(0f, 0f, width, headerBottom)
@@ -101,6 +117,18 @@ data class PageTemplate(
         var best = 0
         for (i in counts.indices) if (counts[i] > counts[best]) best = i
         return Region.values()[best]
+    }
+
+    companion object {
+        /** Header 2 rules, notes 10 rules, summary 3 rules; the canvas then lengthens it to fill the screen. */
+        fun openPage(width: Float): PageTemplate {
+            val r = 80f
+            val h = 15 * r
+            return PageTemplate(
+                width = width, height = h, headerFraction = 2 * r / h, cueFraction = 0.26f,
+                summaryFraction = 3 * r / h, ruleSpacing = r, open = true,
+            )
+        }
     }
 }
 

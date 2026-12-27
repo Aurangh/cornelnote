@@ -68,6 +68,8 @@ class InkCanvasView(context: Context) : View(context) {
         // Drop selected ids that no longer exist (after undo, delete…).
         val ids = editor?.note?.strokes?.map { it.id }?.toSet().orEmpty()
         if (selection.any { it !in ids }) setSelection(selection.filter { it in ids }.toSet())
+        // Undo can shorten an open page.
+        if (width > 0) { fillScreen(); clamp() }
         invalidateCache()
     }
 
@@ -77,7 +79,8 @@ class InkCanvasView(context: Context) : View(context) {
     private var offX = 0f
     private var offY = 0f
     private var fitted = false
-    private val margin get() = 24f * resources.displayMetrics.density
+    /** An open page runs edge to edge; an A4 page sits on a dark desk. */
+    private val margin get() = if (template.open) 0f else 24f * resources.displayMetrics.density
 
     private fun toPageX(sx: Float) = (sx - offX) / scale
     private fun toPageY(sy: Float) = (sy - offY) / scale
@@ -86,8 +89,19 @@ class InkCanvasView(context: Context) : View(context) {
         if (width == 0) return
         scale = (width - 2 * margin) / template.width
         offX = margin; offY = margin
-        fitted = true; clamp(); invalidateCache()
+        fitted = true; fillScreen(); clamp(); invalidateCache()
     }
+
+    /** Open pages: never shorter than the screen at full width. Posted, because it edits the note. */
+    private fun fillScreen() {
+        val t = template
+        if (!t.open || width == 0 || t.height * width / t.width >= height - 1f) return
+        post { if (width > 0) editor?.fillHeight(height * template.width / width) }
+    }
+
+    fun goToTop() { offY = margin; clamp(); invalidateCache() }
+
+    fun goToSummary() { offY = height - template.height * scale - margin; clamp(); invalidateCache() }
 
     fun fitPage() {
         if (width == 0) return
@@ -98,7 +112,16 @@ class InkCanvasView(context: Context) : View(context) {
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (!fitted) fitWidth() else { clamp(); invalidateCache() }
+        when {
+            !fitted -> fitWidth()
+            template.open && w != oldw && oldw > 0 -> {
+                // Rotated: keep the page edge to edge and the same line at the top.
+                val k = w.toFloat() / oldw
+                scale *= k; offX *= k; offY *= k
+                fillScreen(); clamp(); invalidateCache()
+            }
+            else -> { fillScreen(); clamp(); invalidateCache() }
+        }
     }
 
     private fun clamp() {
@@ -132,13 +155,13 @@ class InkCanvasView(context: Context) : View(context) {
 
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(d: ScaleGestureDetector): Boolean {
-            val minScale = (width - 2 * margin) / template.width * 0.5f
-            val newScale = (scale * d.scaleFactor).coerceIn(minScale, minScale * 12f)
+            val fit = (width - 2 * margin) / template.width
+            val newScale = (scale * d.scaleFactor).coerceIn(if (template.open) fit else fit * 0.5f, fit * 6f)
             val k = newScale / scale
             offX = d.focusX - (d.focusX - offX) * k
             offY = d.focusY - (d.focusY - offY) * k
             scale = newScale
-            invalidate()
+            clamp(); invalidate()
             return true
         }
     })
@@ -361,7 +384,7 @@ class InkCanvasView(context: Context) : View(context) {
     private val path = Path()
 
     override fun onDraw(canvas: Canvas) {
-        canvas.drawColor(BACKGROUND)
+        canvas.drawColor(if (template.open) Color.WHITE else BACKGROUND)
         val direct = gesturing || moving || pendingErase.isNotEmpty()
         if (direct) {
             drawPage(canvas)
@@ -376,7 +399,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (width <= 0 || height <= 0) return
         val bmp = cache?.takeIf { it.width == width && it.height == height }
             ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { cache?.recycle(); cache = it }
-        bmp.eraseColor(BACKGROUND)
+        bmp.eraseColor(if (template.open) Color.WHITE else BACKGROUND)
         drawPage(Canvas(bmp))
         cacheValid = true
     }
@@ -387,6 +410,10 @@ class InkCanvasView(context: Context) : View(context) {
         canvas.translate(offX, offY)
         canvas.scale(scale, scale)
 
+        // Only what is on screen: open pages can get long.
+        val top = -offY / scale
+        val bottom = (height - offY) / scale
+
         // Paper
         fillPaint.color = Color.WHITE
         canvas.drawRect(0f, 0f, t.width, t.height, fillPaint)
@@ -395,7 +422,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (t.ruled) {
             linePaint.color = 0xFFD6E4F5.toInt(); linePaint.strokeWidth = 1.2f / scale
             var y = t.headerBottom + t.ruleSpacing
-            while (y < t.summaryTop - 1f) { canvas.drawLine(0f, y, t.width, y, linePaint); y += t.ruleSpacing }
+            while (y < t.summaryTop - 1f) { if (y in top..bottom) canvas.drawLine(0f, y, t.width, y, linePaint); y += t.ruleSpacing }
             y = t.summaryTop + t.ruleSpacing
             while (y < t.height - 1f) { canvas.drawLine(0f, y, t.width, y, linePaint); y += t.ruleSpacing }
         }
@@ -409,10 +436,13 @@ class InkCanvasView(context: Context) : View(context) {
         canvas.drawText("Cues", 16f, t.headerBottom + 32f, labelPaint)
         canvas.drawText("Notes", t.cueRight + 16f, t.headerBottom + 32f, labelPaint)
         canvas.drawText("Summary", 16f, t.summaryTop + 32f, labelPaint)
-        canvas.drawText("${page + 1}", t.width - 60f, t.height - 20f, labelPaint)
+        if (!t.open) canvas.drawText("${page + 1}", t.width - 60f, t.height - 20f, labelPaint)
 
         // Ink: highlighter underneath, pen on top.
-        val strokes = strokesOnPage().filter { it.id !in pendingErase }
+        val strokes = strokesOnPage().filter {
+            it.id !in pendingErase &&
+                ((moving && it.id in selection) || (it.bounds.bottom + it.width >= top && it.bounds.top - it.width <= bottom))
+        }
         for (s in strokes) if (s.tool == Tool.HIGHLIGHTER) drawStroke(canvas, s, movedBy(s))
         for (s in strokes) if (s.tool == Tool.PEN) drawStroke(canvas, s, movedBy(s))
 

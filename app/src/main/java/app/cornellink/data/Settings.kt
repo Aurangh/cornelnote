@@ -37,5 +37,10 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("penButtons", true)
         set(v) = prefs.edit().putBoolean("penButtons", v).apply()
 
+    /** Editor shows only the drawing tools and the page. */
+    var fullPage: Boolean
+        get() = prefs.getBoolean("fullPage", false)
+        set(v) = prefs.edit().putBoolean("fullPage", v).apply()
+
     fun markdownOptions() = MarkdownOptions(layout = cueLayout, markUncertain = markUncertain, blockIds = blockIds)
 }

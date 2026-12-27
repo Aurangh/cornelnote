@@ -1,5 +1,8 @@
 package app.cornellink.ui
 
+import android.app.Activity
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -14,12 +17,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.layout.height
@@ -53,9 +58,22 @@ fun EditorScreen(vm: AppViewModel) {
     var confirmDeletePage by remember { mutableStateOf(false) }
     var canvas by remember { mutableStateOf<InkCanvasView?>(null) }
 
+    // Open page, or an old A4 note with several pages.
+    val open = note.template.open
+    var fullPage by remember { mutableStateOf(vm.settings.fullPage) }
+    val activity = LocalContext.current as? Activity
+    DisposableEffect(fullPage) {
+        val bars = activity?.window?.insetsController
+        if (fullPage) {
+            bars?.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars?.hide(WindowInsets.Type.systemBars())
+        }
+        onDispose { bars?.show(WindowInsets.Type.systemBars()) }
+    }
+
     Column(Modifier.fillMaxSize()) {
         // Row 1: note-level actions
-        Bar(scroll = true) {
+        if (!fullPage) Bar(scroll = true) {
             Act("← Notes") { vm.closeEditor() }
             Text(vm.displayTitle(note), style = MaterialTheme.typography.titleMedium)
             Act("Details") { showDetails = true }
@@ -64,17 +82,25 @@ fun EditorScreen(vm: AppViewModel) {
             VerticalDivider(Modifier.height(28.dp))
             Act("Undo", enabled = ed.canUndo) { ed.undo() }
             Act("Redo", enabled = ed.canRedo) { ed.redo() }
-            VerticalDivider(Modifier.height(28.dp))
-            Act("◀", enabled = vm.page > 0) { vm.page -= 1 }
-            Text("Page ${vm.page + 1} / ${note.pageCount}")
-            Act("▶", enabled = vm.page < note.pageCount - 1) { vm.page += 1 }
-            Act("+ Page") { vm.addPage() }
-            Act("Delete page", enabled = note.pageCount > 1) { confirmDeletePage = true }
+            if (!open) {
+                VerticalDivider(Modifier.height(28.dp))
+                Act("◀", enabled = vm.page > 0) { vm.page -= 1 }
+                Text("Page ${vm.page + 1} / ${note.pageCount}")
+                Act("▶", enabled = vm.page < note.pageCount - 1) { vm.page += 1 }
+                Act("+ Page") { vm.addPage() }
+                Act("Delete page", enabled = note.pageCount > 1) { confirmDeletePage = true }
+            }
             Spacer(Modifier.width(8.dp))
             Button(onClick = { vm.saveNow(); vm.openReview() }) { Text("Convert to Markdown") }
         }
         // Row 2: tools
         Bar(scroll = true) {
+            Seg("Full page", fullPage) { fullPage = !fullPage; vm.settings.fullPage = fullPage }
+            if (fullPage) {
+                Act("Undo", enabled = ed.canUndo) { ed.undo() }
+                Act("Redo", enabled = ed.canRedo) { ed.redo() }
+            }
+            VerticalDivider(Modifier.height(28.dp))
             Seg("Pen", mode == Mode.PEN) { mode = Mode.PEN }
             Seg("Highlighter", mode == Mode.HIGHLIGHTER) { mode = Mode.HIGHLIGHTER }
             Seg("Eraser", mode == Mode.ERASER) { mode = Mode.ERASER }
@@ -96,7 +122,10 @@ fun EditorScreen(vm: AppViewModel) {
                 Act("Deselect") { canvas?.clearSelection() }
             } else {
                 Act("Fit width") { canvas?.fitWidth() }
-                Act("Fit page") { canvas?.fitPage() }
+                if (open) {
+                    Act("Top") { canvas?.goToTop() }
+                    Act("Summary") { canvas?.goToSummary() }
+                } else Act("Fit page") { canvas?.fitPage() }
             }
         }
 
